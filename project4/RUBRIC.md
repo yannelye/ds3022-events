@@ -93,7 +93,7 @@ Design decisions **2** (hot partitions) and **6** (cost and limits) in the READM
 
 | # | Requirement | Pts | Evidence to look for | Self | Score |
 |---|---|---:|---|:--:|:--:|
-| 5.1 | Work in `project4/` of `ds3022-events`; no `.env`, `.venv/`, `out/`, caches or Chalice deployments committed; `PROGRESS.md` kept; tag `dp4-submit` | 5 | `git ls-files`; `kit/check_project.py` | P | |
+| 5.1 | Work in `project4/` of `ds3022-events`; no `.env`, `.venv/`, `out/`, caches or Chalice deployments committed; `PROGRESS.md` kept; tag `dp4-submit` | 5 | `git ls-files`; `kit/check_project.py` | Y | |
 
 **Subtotal: ___ / 5**
 
