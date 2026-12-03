@@ -1,10 +1,5 @@
-# Data Project 4: CloudFormation resources.
-# Deploy with python kit/stack.py create
-# After a key change: python kit/stack.py recreate
-#
-# The access table uses a composite primary key (PK + SK)
-# to support all three access patterns without scanning.
-
+# Data Project 4, given code (30 Nov): single-table design, three items per event (the walkthrough design).
+# Using your own keys instead? Keep your template.yaml and model.py; describe whichever you submit in README "Data model".
 Parameters:
   BucketName:
     Type: String
