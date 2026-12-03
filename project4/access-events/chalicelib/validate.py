@@ -1,44 +1,102 @@
-"""Data-quality rules R1 to R6 for one access event (BRIEF.md, "The rules").
+"""Data-quality rules R1 to R6 for access events."""
 
-check() returns (normalised_event, None) for a valid event, or (None, reason) for a
-rejected one. Start every reason with the rule number ("R4 bad user_identity"): your
-tests and your file_log use it.
-"""
 import re
-from datetime import datetime, timedelta, timezone  # noqa: F401  (you will need them)
+from datetime import datetime, timedelta, timezone
 
-FIELDS = ["event_id", "building_code", "building_door_id", "user_identity", "access_time", "result"]
-BUILDINGS = {"A01", "B02", "C03", "D04", "E05", "F06", "G07", "H08", "I09", "J10"}
+FIELDS = [
+    "event_id",
+    "building_code",
+    "building_door_id",
+    "user_identity",
+    "access_time",
+    "result"
+]
+
+BUILDINGS = {
+    "A01", "B02", "C03", "D04", "E05",
+    "F06", "G07", "H08", "I09", "J10"
+}
+
 USER_ID = re.compile(r"^[a-z]{2,3}[0-9][a-z]{1,3}$")
 MAX_FUTURE = timedelta(minutes=5)
 
 
 def check(event, now=None):
     now = now or datetime.now(timezone.utc)
+
+    # R1: Required fields
     if not isinstance(event, dict):
         return None, "R1 not an object"
-    for f in FIELDS:                                                        # R1 (given)
+
+    for f in FIELDS:
         if event.get(f) in (None, ""):
             return None, f"R1 missing {f}"
-    # TODO C1: R2 building_code is one of BUILDINGS
-    # TODO C2: R3 building_door_id is a whole number from 10 to 69 (it arrives as text, e.g. "23")
-    # TODO C3: R4 user_identity matches USER_ID
-    # TODO C4: R5 access_time is ISO 8601 WITH a time zone, and not more than MAX_FUTURE after now
-    # TODO C5: R6 result is "granted" or "denied"
-    # TODO C6: return a normalised copy: the six fields only, as text, access_time converted to UTC
-    #          in the form YYYY-MM-DDTHH:MM:SSZ (2026-11-16T00:30:00+01:00 -> 2026-11-15T23:30:00Z)
-    raise NotImplementedError("check")
+
+    # R2: Valid building code
+    if str(event["building_code"]) not in BUILDINGS:
+        return None, "R2 bad building_code"
+
+    # R3: Valid door ID
+    door = str(event["building_door_id"])
+
+    if not re.fullmatch(r"[0-9]+", door):
+        return None, "R3 bad building_door_id"
+
+    if not 10 <= int(door) <= 69:
+        return None, "R3 bad building_door_id"
+
+    # R4: Valid user identity
+    if not USER_ID.fullmatch(str(event["user_identity"])):
+        return None, "R4 bad user_identity"
+
+    # R5: Valid timestamp with timezone
+    try:
+        access_time = datetime.fromisoformat(
+            str(event["access_time"]).replace("Z", "+00:00")
+        )
+    except (ValueError, TypeError):
+        return None, "R5 invalid access_time"
+
+    if access_time.tzinfo is None:
+        return None, "R5 missing timezone"
+
+    access_time = access_time.astimezone(timezone.utc)
+
+    if access_time > now + MAX_FUTURE:
+        return None, "R5 access_time too far in future"
+
+    # R6: Valid result
+    if event["result"] not in ("granted", "denied"):
+        return None, "R6 bad result"
+
+    # Normalize the six required fields
+    clean = {f: str(event[f]) for f in FIELDS}
+
+    clean["access_time"] = access_time.strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+
+    return clean, None
 
 
 def split(document, now=None):
-    """Given: {"reader", "uploaded_at", "events": [...]} -> (valid, rejected [{index, reason}])."""
-    if not isinstance(document, dict) or not isinstance(document.get("events"), list):
-        return [], [{"index": None, "reason": "no 'events' list"}]
+    """Separate valid and rejected events."""
+
+    if not isinstance(document, dict) or not isinstance(
+        document.get("events"), list
+    ):
+        return [], [
+            {"index": None, "reason": "no 'events' list"}
+        ]
+
     valid, rejected = [], []
+
     for i, e in enumerate(document["events"]):
         clean, reason = check(e, now)
+
         if reason:
             rejected.append({"index": i, "reason": reason})
         else:
             valid.append(clean)
+
     return valid, rejected

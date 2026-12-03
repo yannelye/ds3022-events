@@ -1,18 +1,12 @@
-"""Data Project 4: badge-reader files -> Lambda (Chalice) -> DynamoDB -> API.
+"""Data Project 4: badge-reader files -> Lambda -> DynamoDB -> API."""
 
-Start from what you built on Mon 23 Nov (ds3022-events/s3_lambda/sensor-files/app.py):
-the structure is the same. The API contract (paths, parameters, JSON shapes, status
-codes) is in BRIEF.md: kit/check_project.py checks it exactly.
-
-Keep the function name on_file: kit/local_lambda.py calls it.
-"""
 import json
 import logging
 import os
 from datetime import datetime, timezone
 
 import boto3
-from chalice import BadRequestError, Chalice, NotFoundError  # noqa: F401  (you will need them)
+from chalice import BadRequestError, Chalice, NotFoundError
 
 from chalicelib import model, validate
 
@@ -29,23 +23,73 @@ dynamodb = boto3.resource("dynamodb")
 
 @app.on_s3_event(bucket=BUCKET, events=["s3:ObjectCreated:*"], suffix=".json")
 def on_file(event):
-    """One uploaded file. Bad DATA is recorded and the function returns normally;
-    a broken INFRASTRUCTURE call raises, so the event is retried (and ends in the DLQ)."""
+    """Process one uploaded badge-reader file."""
+
     key = event.key
     app.log.info(f"New object s3://{event.bucket}/{key}")
-    # TODO B1: read the object and deserialise it; a file that is not JSON -> log_file(..., "rejected", ...) and return
-    # TODO B2: validate.split(document) -> valid events (normalised) and rejected rows
-    # TODO B3: write every valid event with the items from your key design (model.py).
-    #          The same event can arrive twice: in a re-uploaded file, in a retry file, even twice in one file.
-    # TODO B4: log_file(key, status, ...) with status ok / partial / rejected, and return a small summary dict
-    raise NotImplementedError("on_file")
+
+    # B1: Read the uploaded object
+    response = s3.get_object(
+        Bucket=event.bucket,
+        Key=key
+    )
+
+    body = response["Body"].read()
+
+    try:
+        document = json.loads(body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        rejected = [
+            {"index": None, "reason": "invalid JSON"}
+        ]
+
+        log_file(key, "rejected", 0, rejected)
+
+        return {
+            "status": "rejected",
+            "valid": 0,
+            "rejected": 1
+        }
+
+    # B2: Validate and normalize events
+    valid, rejected = validate.split(document)
+
+    # B3: Write valid events to DynamoDB
+    table = dynamodb.Table(ACCESS_TABLE)
+
+    for access_event in valid:
+        for item in model.items_for(access_event):
+            table.put_item(Item=item)
+
+    # B4: Determine file status
+    if not valid:
+        status = "rejected"
+    elif rejected:
+        status = "partial"
+    else:
+        status = "ok"
+
+    log_file(key, status, len(valid), rejected)
+
+    summary = {
+        "status": status,
+        "valid": len(valid),
+        "rejected": len(rejected)
+    }
+
+    app.log.info(f"Processed {key}: {summary}")
+
+    return summary
 
 
 def log_file(key, status, valid, rejected):
-    """One row per file in file_log (given: same as Mon 23 Nov)."""
+    """Record one row per uploaded file."""
+
     dynamodb.Table(FILELOG_TABLE).put_item(Item={
         "file_key": key,
-        "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "processed_at": datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        ),
         "status": status,
         "valid": valid,
         "rejected": len(rejected),
@@ -55,31 +99,58 @@ def log_file(key, status, valid, rejected):
 
 @app.route("/buildings/{code}/access", methods=["GET"])
 def building_access(code):
-    """P1. ?date=YYYY-MM-DD required (400 without it). Every access to the building that UTC day, oldest first."""
+    """P1: Building accesses on a UTC day, oldest first."""
     raise NotImplementedError("P1")  # TODO D1
 
 
 @app.route("/buildings/{code}/after-hours", methods=["GET"])
 def building_after_hours(code):
-    """Granted accesses that UTC day between 22:00 and 06:00 UTC, oldest first."""
+    """Granted accesses during after-hours."""
     raise NotImplementedError("after-hours")  # TODO D2
 
 
 @app.route("/users/{user}/access", methods=["GET"])
 def user_access(user):
-    """P2. ?limit=N (default 10, at most 100). The user's latest accesses, newest first."""
+    """P2: Latest N accesses of a user, newest first."""
     raise NotImplementedError("P2")  # TODO D3
 
 
 @app.route("/events/{event_id}", methods=["GET"])
 def get_event(event_id):
-    """P3. One event by its id; 404 (NotFoundError) if it does not exist."""
-    raise NotImplementedError("P3")  # TODO D4
+    """P3: Retrieve one event by its ID."""
 
+    table = dynamodb.Table(ACCESS_TABLE)
+
+    response = table.get_item(
+        Key={
+            "PK": f"EVENT#{event_id}",
+            "SK": "DETAIL"
+        }
+    )
+
+    item = response.get("Item")
+
+    if item is None:
+        raise NotFoundError("Event not found")
+
+    return model.public(item)
 
 @app.route("/files", methods=["GET"])
 def files():
-    """Given: the processing log, newest first (small table: a Scan is acceptable here)."""
+    """Return the processing log, newest first."""
+
     items = dynamodb.Table(FILELOG_TABLE).scan()["Items"]
-    out = [{k: (int(v) if k in ("valid", "rejected") else v) for k, v in i.items()} for i in items]
-    return sorted(out, key=lambda x: x["processed_at"], reverse=True)
+
+    out = [
+        {
+            k: (int(v) if k in ("valid", "rejected") else v)
+            for k, v in i.items()
+        }
+        for i in items
+    ]
+
+    return sorted(
+        out,
+        key=lambda x: x["processed_at"],
+        reverse=True
+    )
