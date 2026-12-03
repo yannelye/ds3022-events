@@ -40,10 +40,10 @@ Add to the entry at the end of every class, and whenever you stop working. Short
 
 ## Session 3 · Thu 03 Dec
 
-- Done: Completed the README, verified all five API endpoints, and received READY from the project checker.
+- Done: Completed the README, verified all five API endpoints, performed the fresh-clone self-test, and received READY from the project checker.
   - Completed the architecture diagram and data model.
   - Compared my original key design with the provided code pack.
-  - Documented all six design decisions.
+  - Documented all six design decisions, including the two optional decisions.
   - Recorded predictions, commands, actual results, and code references for all three chaos experiments.
   - Documented the deliberate R3 test failure and successful restoration.
   - Verified all five API endpoints using actual local API responses.
@@ -51,8 +51,18 @@ Add to the entry at the end of every class, and whenever you stop working. Short
   - Added an example DynamoDB item and estimated AWS costs.
   - Linked both required screenshots in the README.
   - Completed the reflection and acknowledgements.
-  - Passed all 15 live checks and all 14 unit tests.
-  - Received READY with zero FIX lines.
+  - Corrected the PROGRESS.md formatting so the checker recognized every session.
   - Removed unnecessary macOS .DS_Store files and updated .gitignore.
-- Next: Commit and push the documentation, perform the fresh-clone self-check, complete the rubric, run the final checker, and submit the tagged repository.
-- Blocked: None currently.
+  - Committed and pushed the completed documentation.
+  - Cloned my repository into a separate dp4-self-test directory.
+  - Created a fresh virtual environment and installed the required dependencies.
+  - Reproduced the pipeline using the README instructions.
+  - Successfully processed five files containing 33 valid events and zero rejected events in the fresh clone.
+  - Passed all 15 live checks and all 14 unit tests in the fresh clone.
+  - Received READY with zero FIX lines in the fresh clone.
+  - Stopped the self-test services and returned to the original project.
+  - Ran the project checker again in the original repository and received READY with all 15 live checks and all 14 unit tests passing.
+  - Confirmed that the dead-letter queue was empty.
+  - Verified that all required README headings, screenshots, progress entries, and Git hygiene checks passed.
+- Next: Complete the rubric self-assessment and checkpoint checklist, commit and push the final documentation, create and verify the dp4-submit tag, and submit the repository link and rubric.
+- Blocked: None.
