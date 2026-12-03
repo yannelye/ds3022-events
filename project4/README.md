@@ -1,6 +1,7 @@
-# TODO: your project title
+# Event-Driven Badge Access Pipeline
 
-**Author:** TODO
+**Author:** Yannely Escalante Ruiz
+
 **DS 3022 Data Project 4, Fall 2026**
 
 > There is no interview for this project: this README is where you explain and defend your pipeline. Fill in the title, your name and every italic placeholder, then delete this note. Keep the headings: `kit/check_project.py` looks for them.
@@ -20,13 +21,26 @@ _(replace: a diagram (an image in docs/ or a text diagram) of reader files → b
 
 ## Data model
 
-_(replace: your table(s) and keys. For each access pattern: the partition key value, the sort key value, the operation (Query or GetItem) and one example item. Example layout:)_
+## Data model
+
+The pipeline uses a single DynamoDB table named `access`
+with a composite primary key consisting of two string
+attributes: `PK` and `SK`.
 
 | Pattern | Table | Partition key | Sort key | Operation |
 |---|---|---|---|---|
-| P1 building + day | TODO | TODO | TODO | TODO |
-| P2 user, newest first | TODO | TODO | TODO | TODO |
-| P3 one event | TODO | TODO | TODO | TODO |
+| P1 building + day | access | BUILDING#A01#2026-12-01 | TIME#2026-12-01T08:15:23Z#event_id | Query (ascending) |
+| P2 user, newest first | access | USER#mst3k | TIME#2026-12-01T08:15:23Z#event_id | Query (descending) |
+| P3 one event | access | EVENT#event_id | DETAIL | GetItem |
+
+Each valid event is stored as three items, allowing all
+three access patterns to be answered without scanning
+the table. The timestamp provides chronological ordering,
+while the event ID prevents key collisions between
+different events occurring at the same time.
+
+The `file_log` table uses `file_key` as its partition
+key and records the processing status of uploaded files.
 
 ## Design decisions
 
